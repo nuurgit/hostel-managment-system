@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>HMS PRO - Comprehensive Management System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: white; scroll-behavior: smooth; min-height: 100vh; display: flex; flex-direction: column; }
+    .glass { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); backdrop-filter: blur(15px); }
+    .input-style { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(0,0,0,0.2); color: white; outline: none; transition: 0.3s; }
+    .input-style:focus { border-color: #06b6d4; box-shadow: 0 0 10px rgba(6, 182, 212, 0.2); }
+    .nav-active { background: rgba(6, 182, 212, 0.2); color: #06b6d4; border-right: 4px solid #06b6d4; }
+    .occupied { background: #ef4444 !important; transition: 0.3s; }
+    .available { background: #22c55e !important; transition: 0.3s; }
+    .section-content { display: none; }
+    .section-content.active { display: block; animation: fadeIn 0.4s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    
+    @media print {
+        body * { visibility: hidden; }
+        #printArea, #printArea * { visibility: visible; }
+        #printArea { position: absolute; left: 0; top: 0; width: 100%; color: black !important; background: white !important; padding: 20px; }
+        .no-print { display: none !important; }
+    }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: #06b6d4; }
+
+    .activity-item { border-left: 2px solid #06b6d4; padding-left: 15px; position: relative; margin-bottom: 15px; }
+    .activity-item::before { content: ''; position: absolute; left: -6px; top: 0; width: 10px; height: 10px; border-radius: 50%; background: #06b6d4; }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+<main class="flex-grow">
+    <div id="selectionPage" class="flex items-center justify-center min-h-[80vh] p-5">
+      <div class="glass p-10 rounded-3xl text-center max-w-lg w-full border border-white/10 shadow-2xl">
+        <h1 class="text-3xl font-bold mb-2 text-cyan-400 tracking-tighter">HMS PRO SYSTEM</h1>
+        <p class="text-gray-400 text-sm mb-8 italic">Modern Hostel Management Solution</p>
+        <div class="grid grid-cols-1 gap-4">
+          <button onclick="showLogin('admin')" class="glass p-6 rounded-2xl hover:bg-cyan-500/20 transition flex items-center gap-4 group">
+            <div class="bg-cyan-500 p-4 rounded-xl text-black group-hover:scale-110 transition"><i class="fa-solid fa-user-shield text-2xl"></i></div>
+            <div class="text-left"><p class="font-bold">Admin Portal</p><p class="text-xs text-gray-400">Full control over the system</p></div>
+          </button>
+          <button onclick="showLogin('staff')" class="glass p-6 rounded-2xl hover:bg-yellow-500/20 transition flex items-center gap-4 group">
+            <div class="bg-yellow-500 p-4 rounded-xl text-black group-hover:scale-110 transition"><i class="fa-solid fa-user-tie text-2xl"></i></div>
+            <div class="text-left"><p class="font-bold">Staff / Users Portal</p><p class="text-xs text-gray-400">Cashier, Wardiye & Staff Access</p></div>
+          </button>
+          <button onclick="showLogin('student')" class="glass p-6 rounded-2xl hover:bg-green-500/20 transition flex items-center gap-4 group">
+            <div class="bg-green-500 p-4 rounded-xl text-black group-hover:scale-110 transition"><i class="fa-solid fa-user-graduate text-2xl"></i></div>
+            <div class="text-left"><p class="font-bold">Student Portal</p><p class="text-xs text-gray-400">Check balance & report maintenance</p></div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="adminDashboard" class="hidden flex flex-col md:flex-row min-h-screen">
+      <div class="glass w-full md:w-72 p-6 flex flex-col border-r border-white/10 no-print">
+        <div class="flex items-center gap-4 mb-10 px-2">
+          <div class="bg-cyan-500 p-3 rounded-xl text-black shadow-lg shadow-cyan-500/20"><i class="fa-solid fa-hotel"></i></div>
+          <div>
+            <h1 class="text-xl font-bold text-cyan-400">HMS PRO</h1>
+            <p id="userRoleBadge" class="text-[10px] uppercase font-bold text-yellow-400 tracking-widest"></p>
+          </div>
+        </div>
+        <nav class="space-y-2 flex-1">
+          <button onclick="showSection('dash')" id="btn-dash" class="nav-btn w-full text-left p-4 rounded-xl nav-active transition flex items-center"><i class="fa-solid fa-gauge mr-3 w-5"></i> Dashboard</button>
+          <button onclick="showSection('list')" id="btn-list" class="nav-btn is-for-guard is-for-cashier w-full text-left p-4 rounded-xl transition flex items-center"><i class="fa-solid fa-users mr-3 w-5"></i> Students List</button>
+          <button onclick="showSection('pay')" id="btn-pay" class="nav-btn is-for-cashier w-full text-left p-4 rounded-xl transition flex items-center"><i class="fa-solid fa-cash-register mr-3 w-5"></i> Payments</button>
+          <button onclick="showSection('ann')" id="btn-ann" class="nav-btn is-for-cashier w-full text-left p-4 rounded-xl transition flex items-center"><i class="fa-solid fa-bullhorn mr-3 w-5"></i> Announcements</button>
+          <button onclick="showSection('maint')" id="btn-maint" class="nav-btn is-for-cashier w-full text-left p-4 rounded-xl transition flex items-center"><i class="fa-solid fa-wrench mr-3 w-5"></i> Maintenance</button>
+          <button onclick="showSection('staff-mg')" id="btn-staff-mg" class="nav-btn is-admin-only w-full text-left p-4 rounded-xl transition flex items-center"><i class="fa-solid fa-user-gear mr-3 w-5"></i> Staff Users</button>
+          <button onclick="showSection('rep')" id="btn-rep" class="nav-btn is-admin-only w-full text-left p-4 rounded-xl transition flex items-center"><i class="fa-solid fa-chart-pie mr-3 w-5"></i> Financial Reports</button>
+        </nav>
+        <button onclick="location.reload()" class="p-4 rounded-xl text-red-400 hover:bg-red-500/10 text-left transition flex items-center mt-auto"><i class="fa-solid fa-power-off mr-3"></i> Logout</button>
+      </div>
+
+      <div class="flex-1 p-6 md:p-10 overflow-y-auto">
+        
+        <div id="dash-section" class="section-content active">
+          <h2 class="text-3xl font-bold mb-8 text-cyan-400">Overview</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10 text-center">
+            <div class="glass p-6 rounded-2xl border-l-4 border-cyan-500"><p class="text-gray-400 text-xs uppercase">Total Students</p><h2 id="stat-total" class="text-3xl font-bold mt-1">0</h2></div>
+            <div class="glass p-6 rounded-2xl border-l-4 border-red-500"><p class="text-gray-400 text-xs uppercase">Occupied Rooms</p><h2 id="stat-occ" class="text-3xl font-bold mt-1">0</h2></div>
+            <div class="glass p-6 rounded-2xl border-l-4 border-green-500"><p class="text-gray-400 text-xs uppercase">Available</p><h2 id="stat-av" class="text-3xl font-bold mt-1">20</h2></div>
+            <div class="glass p-6 rounded-2xl border-l-4 border-yellow-500 hide-from-guard"><p class="text-gray-400 text-xs uppercase font-bold">Total Cash</p><h2 id="stat-rev" class="text-3xl font-bold mt-1 text-yellow-400">$0</h2></div>
+          </div>
+          <div class="grid lg:grid-cols-2 gap-8">
+            <div id="registration-card" class="glass p-8 rounded-3xl is-admin-only">
+                <h3 class="text-xl font-bold mb-6 text-cyan-400">Student Registration <span class="text-xs text-red-400 font-normal">(Admin Only)</span></h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <input type="text" id="sName" placeholder="Full Name" class="input-style">
+                    <input type="text" id="sID" placeholder="ID Number" class="input-style">
+                    <input type="number" id="sRoom" placeholder="Room (1-20)" class="input-style" max="20" min="1">
+                    <input type="text" id="sPhone" placeholder="Phone Number" class="input-style">
+                    <button onclick="addStudent()" class="sm:col-span-2 bg-cyan-500 text-black font-bold py-3 rounded-xl hover:bg-cyan-400 transition shadow-lg shadow-cyan-500/20 uppercase text-sm tracking-widest">Save Resident</button>
+                </div>
+            </div>
+            <div id="staff-restriction-msg" class="glass p-8 rounded-3xl flex flex-col justify-center items-center text-center hidden">
+                <i class="fa-solid fa-lock text-4xl text-yellow-500 mb-4"></i>
+                <p class="text-gray-400">Diiwaangelinta ardayda cusub waxaa xaq u leh oo kaliya **Admin-ka** sare.</p>
+            </div>
+            <div class="glass p-6 rounded-3xl text-center">
+                <h3 class="font-bold mb-4 text-gray-300">Live Room Status Map</h3>
+                <div id="roomGrid" class="grid grid-cols-5 gap-3"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="list-section" class="section-content">
+          <h2 class="text-3xl font-bold mb-4">Resident Directory</h2>
+          <input type="text" onkeyup="searchStudent(this.value)" placeholder="Search by name or ID..." class="input-style mb-6 max-w-xs no-print">
+          <div class="glass rounded-2xl overflow-x-auto">
+            <table class="w-full text-left min-w-[600px]">
+              <thead class="bg-white/5 text-cyan-400">
+                  <tr><th class="p-4">Name</th><th class="p-4">ID</th><th class="p-4">Room</th><th class="p-4">Phone</th><th class="p-4 hide-from-guard">Password</th><th class="p-4 text-right hide-from-guard">Actions</th></tr>
+              </thead>
+              <tbody id="fullTable"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="pay-section" class="section-content">
+            <h2 class="text-3xl font-bold mb-8 text-cyan-400">Financial Management</h2>
+            <div class="glass rounded-2xl overflow-x-auto">
+              <table class="w-full text-left min-w-[600px]">
+                <thead class="bg-white/5 text-gray-400 text-xs uppercase tracking-widest">
+                  <tr><th class="p-4">Student</th><th class="p-4 text-center">Room</th><th class="p-4 text-center">Last Date</th><th class="p-4 text-center">Paid Amount</th><th class="p-4 text-center">Balance Status</th><th class="p-4 text-right">Action</th></tr>
+                </thead>
+                <tbody id="payTable"></tbody>
+              </table>
+            </div>
+        </div>
+
+        <div id="ann-section" class="section-content">
+            <h2 class="text-3xl font-bold mb-8 text-cyan-400">Admin/Staff Announcements</h2>
+            <div class="glass p-8 rounded-3xl max-w-2xl">
+              <textarea id="annInput" class="input-style h-32 mb-4" placeholder="Ku qor fariinta halkan..."></textarea>
+              <button onclick="saveAnnouncement()" class="bg-cyan-500 text-black px-8 py-3 rounded-xl font-bold uppercase text-xs tracking-widest">Post Announcement</button>
+            </div>
+        </div>
+
+        <div id="maint-section" class="section-content">
+            <h2 class="text-3xl font-bold mb-8">Maintenance Hub</h2>
+            <div class="glass rounded-2xl overflow-hidden">
+                <table class="w-full text-left">
+                    <thead class="bg-white/5 text-cyan-400">
+                        <tr><th class="p-4">Room</th><th class="p-4">Issue Reported</th><th class="p-4">Status</th><th class="p-4 text-right">Action</th></tr>
+                    </thead>
+                    <tbody id="adminMaintTable"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="staff-mg-section" class="section-content is-admin-only">
+            <h2 class="text-3xl font-bold mb-8 text-cyan-400">Staff Account Management</h2>
+            <div class="grid lg:grid-cols-3 gap-8">
+                <div class="glass p-6 rounded-3xl h-fit">
+                    <h3 class="text-xl font-bold mb-4 text-cyan-400">Create Staff User</h3>
+                    <div class="space-y-4">
+                        <input type="text" id="stNameInput" placeholder="Full Name" class="input-style">
+                        <input type="text" id="stUserInput" placeholder="Username" class="input-style">
+                        <input type="password" id="stPassInput" placeholder="Password" class="input-style">
+                        <select id="stRoleInput" class="input-style bg-slate-900 text-white">
+                            <option value="cashier">Cashier (Khariis)</option>
+                            <option value="wardiye">Wardiye (Guard)</option>
+                        </select>
+                        <button onclick="createStaffUser()" class="w-full bg-cyan-500 text-black font-bold py-3 rounded-xl hover:bg-cyan-400 transition uppercase text-xs tracking-widest">Create Account</button>
+                    </div>
+                </div>
+                <div class="glass p-6 rounded-3xl lg:col-span-2 overflow-x-auto">
+                    <h3 class="text-xl font-bold mb-4 text-gray-300">Active Staff List</h3>
+                    <table class="w-full text-left">
+                        <thead class="bg-white/5 text-cyan-400">
+                            <tr><th class="p-3">Name</th><th class="p-3">Username</th><th class="p-3">Role</th><th class="p-3">Password</th><th class="p-3 text-right">Actions</th></tr>
+                        </thead>
+                        <tbody id="staffTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="rep-section" class="section-content text-center">
+            <h2 class="text-3xl font-bold mb-8">Financial Analysis</h2>
+            <div class="grid md:grid-cols-2 gap-8">
+                <div class="glass p-8 rounded-3xl text-center">
+                    <p class="text-gray-400 mb-6 uppercase text-xs tracking-widest">Collection Efficiency</p>
+                    <div class="relative w-48 h-48 mx-auto">
+                        <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                            <circle cx="18" cy="18" r="16" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="3"></circle>
+                            <circle id="progressCircle" cx="18" cy="18" r="16" fill="none" stroke="#22c55e" stroke-width="3" stroke-dasharray="0, 100"></circle>
+                        </svg>
+                        <div class="absolute inset-0 flex items-center justify-center text-3xl font-bold" id="percentText">0%</div>
+                    </div>
+                </div>
+                <div class="glass p-8 rounded-3xl space-y-4 text-left">
+                    <div class="flex justify-between border-b border-white/5 pb-2 text-lg"><span>Total Collected:</span> <span class="font-bold text-green-500" id="rep-col">$0</span></div>
+                    <div class="flex justify-between border-b border-white/5 pb-2 text-lg"><span>Outstanding (Debt):</span> <span class="font-bold text-red-500" id="rep-out">$0</span></div>
+                    <div class="flex justify-between pt-2"><span>Ardayda dhiman:</span> <span class="text-yellow-500 font-bold" id="rep-unpaid">0 Arday</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-12 mb-6 no-print">
+            <div class="flex items-center gap-3 mb-6">
+                <div class="h-[2px] flex-1 bg-gradient-to-r from-transparent to-white/10"></div>
+                <h3 class="text-cyan-400 font-bold uppercase tracking-widest text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-bolt-lightning"></i> Recent System Activity
+                </h3>
+                <div class="h-[2px] flex-1 bg-gradient-to-l from-transparent to-white/10"></div>
+            </div>
+            <div id="activityLog" class="glass rounded-2xl p-6 max-h-[300px] overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="studentDashboard" class="hidden min-h-screen bg-[#020617] p-6 md:p-10">
+        <div class="max-w-4xl mx-auto">
+            <div class="flex justify-between items-center mb-10">
+                <h1 class="text-2xl font-bold text-green-400">Resident Portal</h1>
+                <button onclick="location.reload()" class="bg-red-500/20 text-red-400 px-6 py-2 rounded-xl font-bold">Exit</button>
+            </div>
+            <div id="stAnnBox" class="hidden glass p-6 rounded-2xl border-l-4 border-cyan-500 mb-8 flex items-start gap-4">
+              <i class="fa-solid fa-bullhorn text-cyan-400 mt-1"></i>
+              <div><p id="stAnnText" class="text-gray-200"></p></div>
+            </div>
+            <div id="studentInfoArea" class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10"></div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+              <div class="glass p-8 rounded-3xl h-fit">
+                  <h3 class="text-xl font-bold mb-6 text-yellow-500">Report Issue</h3>
+                  <input type="text" id="mIssue" placeholder="Describe the issue..." class="input-style mb-4">
+                  <button onclick="submitMaintenance()" class="w-full bg-yellow-500 text-black py-3 rounded-xl font-bold">Send Request</button>
+                  <div id="myMaintList" class="mt-6 space-y-2"></div>
+              </div>
+              <div class="glass p-8 rounded-3xl">
+                <h3 class="text-xl font-bold mb-6 text-green-400">Payment History</h3>
+                <div id="stHistoryList" class="space-y-3"></div>
+              </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer class="glass border-t border-white/10 py-10 px-6 mt-10 no-print">
+    <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-12">
+        <div class="space-y-4 text-center md:text-left">
+            <div class="flex items-center justify-center md:justify-start gap-3">
+                <div class="bg-cyan-500 p-2 rounded-lg text-black"><i class="fa-solid fa-hotel"></i></div>
+                <h2 class="text-2xl font-bold text-cyan-400 tracking-tighter">HMS PRO</h2>
+            </div>
+            <p class="text-gray-400 text-sm">Maamulka hoyga oo hadda ka sahlan sidii hore. Isku xidh ardayda iyo maamulka si hufan.</p>
+        </div>
+        <div class="text-center md:text-left">
+            <h3 class="text-white font-bold uppercase text-xs tracking-widest mb-6">Navigation</h3>
+            <ul class="space-y-3 text-sm text-gray-400">
+                <li><button onclick="scrollToTopAndShow('dash')" class="hover:text-cyan-400 transition flex items-center gap-2 mx-auto md:mx-0"><i class="fa-solid fa-circle-right text-[10px] text-cyan-500"></i> Dashboard</button></li>
+                <li><button onclick="scrollToTopAndShow('list')" class="hover:text-cyan-400 transition flex items-center gap-2 mx-auto md:mx-0"><i class="fa-solid fa-circle-right text-[10px] text-cyan-500"></i> Resident List</button></li>
+            </ul>
+        </div>
+        <div class="text-center md:text-left">
+            <h3 class="text-white font-bold uppercase text-xs tracking-widest mb-6">Contact Support</h3>
+            <div class="space-y-4">
+                <a href="#" class="flex items-center justify-center md:justify-start gap-3 text-gray-400 hover:text-cyan-400 transition">
+                    <i class="fa-solid fa-phone text-cyan-500"></i>
+                    <span>+252 61 XXX XXXX</span>
+                </a>
+            </div>
+        </div>
+    </div>
+    <div class="max-w-7xl mx-auto mt-10 pt-6 border-t border-white/5 text-center md:text-left flex flex-col md:row justify-between items-center gap-4">
+        <p class="text-[10px] text-gray-500 uppercase tracking-widest">&copy; 2026 HMS PRO - Modern Hostel Management</p>
+        <p class="text-[10px] text-gray-500">Developed with <i class="fa-solid fa-heart text-red-500"></i> for HMS</p>
+    </div>
+</footer>
+
+<div id="reportModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div class="glass max-w-lg w-full p-8 rounded-3xl relative" id="printArea">
+        <button onclick="closeReport()" class="no-print absolute top-4 right-4 text-gray-400"><i class="fa-solid fa-xmark"></i></button>
+        <div class="text-center mb-8 border-b border-white/10 pb-6">
+            <h2 class="text-2xl font-bold text-cyan-400 uppercase">Official Receipt</h2>
+        </div>
+        <div class="space-y-4 mb-8" id="receiptData">
+            <div class="flex justify-between"><span>Resident:</span> <span id="r-name" class="font-bold"></span></div>
+            <div class="flex justify-between"><span>Room:</span> <span id="r-room" class="font-bold"></span></div>
+            <div class="flex justify-between"><span>Paid:</span> <span id="r-paid" class="font-bold text-green-400"></span></div>
+            <div class="flex justify-between border-t border-white/10 pt-4"><span>Balance:</span> <span id="r-bal" class="font-bold"></span></div>
+        </div>
+        <button onclick="window.print()" class="w-full bg-white text-black font-bold py-3 rounded-xl no-print">Print Receipt</button>
+    </div>
+</div>
+
+<script>
+  // ==========================================
+  // GLOBAL STATES & DATABASES
+  // ==========================================
+  let students = JSON.parse(localStorage.getItem("hms_v8_data")) || [];
+  let maintenance = JSON.parse(localStorage.getItem("hms_v8_maint")) || [];
+  let activities = JSON.parse(localStorage.getItem("hms_v8_activity")) || [];
+  let announcement = localStorage.getItem("hms_v8_ann") || "";
+  
+  let staffUsers = JSON.parse(localStorage.getItem("hms_v8_staff")) || [
+    { name: "Ahmed Cashier", username: "cashier1", role: "cashier", password: "123" },
+    { name: "Jaamac Wardiye", username: "guard1", role: "wardiye", password: "123" }
+  ];
+
+  let currentRole = "guest"; 
+  let loggedStudent = null;
+
+  const FEE = 50;
+  const ROOMS = 20;
+
+  window.onload = function() {
+      if(announcement) document.getElementById("annInput").value = announcement;
+  };
+
+  function save() {
+    localStorage.setItem("hms_v8_data", JSON.stringify(students));
+    localStorage.setItem("hms_v8_maint", JSON.stringify(maintenance));
+    localStorage.setItem("hms_v8_activity", JSON.stringify(activities));
+    localStorage.setItem("hms_v8_staff", JSON.stringify(staffUsers));
+    renderAll();
+  }
+
+  function logActivity(text, icon = 'fa-circle-info') {
+    activities.unshift({ text, icon, time: new Date().toLocaleTimeString() });
+    if (activities.length > 15) activities.pop();
+    localStorage.setItem("hms_v8_activity", JSON.stringify(activities));
+  }
+
+  // ==========================================
+  // LOGIN SYSTEM 
+  // ==========================================
+  function showLogin(type) {
+    if(type === 'admin') {
+        Swal.fire({
+            title: 'Admin Access',
+            input: 'password',
+            inputPlaceholder: 'Muraaqibka Code (1234)'
+        }).then(res => {
+            if(res.value === '1234') {
+                currentRole = "admin";
+                applyPermissions();
+                document.getElementById("selectionPage").classList.add("hidden");
+                document.getElementById("adminDashboard").classList.remove("hidden");
+                renderAll();
+            } else if (res.value !== undefined) {
+                Swal.fire('Error', 'Password-ka waa khalad', 'error');
+            }
+        });
+    } 
+    else if(type === 'staff') {
+        Swal.fire({
+            title: 'Staff / User Login',
+            html:
+                `<input id="staff-user" class="swal2-input" placeholder="Username">` +
+                `<input id="staff-pass" type="password" class="swal2-input" placeholder="Password">`,
+            confirmButtonText: 'Login',
+            focusConfirm: false,
+            preConfirm: () => {
+                const user = document.getElementById('staff-user').value;
+                const pass = document.getElementById('staff-pass').value;
+                const match = staffUsers.find(s => s.username === user && s.password === pass);
+                if(!match) {
+                    Swal.showValidationMessage('Username ama Password khaldan');
+                    return false;
+                }
+                return match;
+            }
+        }).then((result) => {
+            if(result.isConfirmed) {
+                currentRole = result.value.role;
+                applyPermissions();
+                document.getElementById("selectionPage").classList.add("hidden");
+                document.getElementById("adminDashboard").classList.remove("hidden");
+                renderAll();
+            }
+        });
+    }
+    else if(type === 'student') {
+        Swal.fire({
+            title: 'Student Login',
+            html:
+                `<input id="swal-user" class="swal2-input" placeholder="Username (ID)">` +
+                `<input id="swal-pass" type="password" class="swal2-input" placeholder="Password">`,
+            confirmButtonText: 'Login',
+            focusConfirm: false,
+            preConfirm: () => {
+                const username = document.getElementById('swal-user').value;
+                const password = document.getElementById('swal-pass').value;
+                const student = students.find(s => s.id === username && s.password === password);
+                if(!student) {
+                    Swal.showValidationMessage('Username ama Password khaldan');
+                    return false;
+                }
+                return student;
+            }
+        }).then((result) => {
+            if(result.isConfirmed) {
+                currentRole = "student";
+                loggedStudent = result.value;
+                document.getElementById("selectionPage").classList.add("hidden");
+                document.getElementById("studentDashboard").classList.remove("hidden");
+                renderStudent();
+            }
+        });
+    }
+  }
+
+  // ==========================================
+  // ROLE-BASED PERMISSIONS EFFECT
+  // ==========================================
+  function applyPermissions() {
+      document.getElementById("userRoleBadge").innerText = currentRole;
+      
+      document.querySelectorAll('.is-admin-only, .is-for-cashier, .is-for-guard, .hide-from-guard').forEach(el => el.classList.remove('hidden'));
+      document.getElementById('registration-card').classList.remove('hidden');
+      document.getElementById('staff-restriction-msg').classList.add('hidden');
+
+      if(currentRole === 'admin') {
+          showSection('dash');
+      } 
+      else if(currentRole === 'cashier') {
+          document.querySelectorAll('.is-admin-only').forEach(el => el.classList.add('hidden'));
+          document.getElementById('registration-card').classList.add('hidden');
+          document.getElementById('staff-restriction-msg').classList.remove('hidden');
+          showSection('dash');
+      } 
+      else if(currentRole === 'wardiye') {
+          document.querySelectorAll('.is-admin-only, .is-for-cashier, .hide-from-guard').forEach(el => el.classList.add('hidden'));
+          document.getElementById('registration-card').classList.add('hidden');
+          document.getElementById('staff-restriction-msg').classList.remove('hidden');
+          showSection('dash');
+      }
+  }
+
+  function showSection(id) {
+    if(currentRole === 'wardiye' && id !== 'dash' && id !== 'list') {
+        Swal.fire('Xayiraad', 'Wardiyuhu wuxuu arki karaa Dashboard iyo Students List oo kaliya.', 'warning');
+        return;
+    }
+    if(currentRole === 'cashier' && (id === 'rep' || id === 'staff-mg')) {
+        Swal.fire('Xayiraad', 'Cashier-ku ma laha ogolaanshaha qaybtaan!', 'warning');
+        return;
+    }
+
+    document.querySelectorAll('.section-content').forEach(sec => sec.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('nav-active'));
+
+    document.getElementById(id + '-section').classList.add('active');
+    const btn = document.getElementById('btn-' + id);
+    if (btn) btn.classList.add('nav-active');
+  }
+
+  function scrollToTopAndShow(id) {
+      window.scrollTo({top: 0, behavior: 'smooth'});
+      showSection(id);
+  }
+
+  // ==========================================
+  // STAFF MANAGEMENT (CRUD)
+  // ==========================================
+  function createStaffUser() {
+      const name = document.getElementById("stNameInput").value;
+      const username = document.getElementById("stUserInput").value;
+      const password = document.getElementById("stPassInput").value;
+      const role = document.getElementById("stRoleInput").value;
+
+      if(!name || !username || !password) return Swal.fire('Error', 'Fadlan buuxi dhamaan meelaha banaan!', 'warning');
+      if(staffUsers.some(s => s.username === username)) return Swal.fire('Error', 'Username-kan waa la isticmaalay!', 'error');
+
+      staffUsers.push({ name, username, password, role });
+      logActivity(`User cusub oo la sameeyay: ${name} (${role})`, 'fa-user-shield');
+      
+      document.getElementById("stNameInput").value = "";
+      document.getElementById("stUserInput").value = "";
+      document.getElementById("stPassInput").value = "";
+      
+      save();
+      Swal.fire('Guul', 'Account-ka waa la kaydiyay!', 'success');
+  }
+
+  function renderStaffTable() {
+      document.getElementById("staffTableBody").innerHTML = staffUsers.map((s, i) => `
+          <tr class="border-b border-white/5">
+              <td class="p-3">${s.name}</td>
+              <td class="p-3 text-cyan-400 font-mono text-xs">${s.username}</td>
+              <td class="p-3 uppercase text-xs font-bold text-yellow-500">${s.role}</td>
+              <td class="p-3 text-gray-500 font-bold">******</td>
+              <td class="p-3 text-right space-x-2">
+                  <button onclick="editStaffUser(${i})" class="text-yellow-500 text-sm"><i class="fa-solid fa-user-pen"></i></button>
+                  <button onclick="resetStaffPassword(${i})" class="text-blue-400 text-sm"><i class="fa-solid fa-key"></i></button>
+                  <button onclick="deleteStaffUser(${i})" class="text-red-500 text-sm"><i class="fa-solid fa-trash"></i></button>
+              </td>
+          </tr>
+      `).join('');
+  }
+
+  async function editStaffUser(i) {
+      const s = staffUsers[i];
+      const { value: formValues } = await Swal.fire({
+          title: 'Edit Staff Profile',
+          html: `
+            <input id="swal-stName" class="swal2-input" value="${s.name}" placeholder="Name">
+            <input id="swal-stUser" class="swal2-input" value="${s.username}" placeholder="Username">
+            <select id="swal-stRole" class="swal2-input">
+                <option value="cashier" ${s.role === 'cashier' ? 'selected' : ''}>Cashier</option>
+                <option value="wardiye" ${s.role === 'wardiye' ? 'selected' : ''}>Wardiye</option>
+            </select>
+          `,
+          focusConfirm: false,
+          preConfirm: () => {
+              return {
+                  name: document.getElementById('swal-stName').value,
+                  username: document.getElementById('swal-stUser').value,
+                  role: document.getElementById('swal-stRole').value
+              }
+          }
+      });
+
+      if (formValues) {
+          if(!formValues.name || !formValues.username) return Swal.fire('Error', 'Meelna banaan ma reebi kartid', 'error');
+          staffUsers[i].name = formValues.name;
+          staffUsers[i].username = formValues.username;
+          staffUsers[i].role = formValues.role;
+          logActivity(`Profile updated: ${formValues.name}`, 'fa-user-pen');
+          save();
+      }
+  }
+
+  function resetStaffPassword(i) {
+      Swal.fire({
+          title: 'Reset Password',
+          input: 'password',
+          inputPlaceholder: 'Geli Password cusub',
+          showCancelButton: true
+      }).then(res => {
+          if(res.value) {
+              staffUsers[i].password = res.value;
+              logActivity(`Password changed for: ${staffUsers[i].name}`, 'fa-key');
+              save();
+              Swal.fire('Success', 'Password-ka waa la bedelay!', 'success');
+          }
+      });
+  }
+
+  function deleteStaffUser(i) {
+      Swal.fire({
+          title: 'Ma hubtaa?',
+          text: `Waxaad tirtiraysaa: ${staffUsers[i].name}`,
+          icon: 'warning',
+          showCancelButton: true
+      }).then(res => {
+          if (res.isConfirmed) {
+              logActivity(`User deleted: ${staffUsers[i].name}`, 'fa-user-minus');
+              staffUsers.splice(i, 1);
+              save();
+          }
+      });
+  }
+
+  // ==========================================
+  // FIXED STUDENT ACTIONS (EDIT & DELETE)
+  // ==========================================
+  function addStudent() {
+    if(currentRole !== 'admin') return Swal.fire('Error', 'Action not allowed', 'error');
+
+    const name = document.getElementById("sName").value,
+          id = document.getElementById("sID").value,
+          room = document.getElementById("sRoom").value,
+          phone = document.getElementById("sPhone").value;
+
+    if(!name || !id || !room || !phone) return Swal.fire('Error', 'Buuxi meelaha banaan', 'warning');
+    if(students.some(s => s.room == room)) return Swal.fire('Error', 'Qolkan waa la degan yahay', 'error');
+
+    let password = id + "123";
+    students.push({ name, id, room: parseInt(room), phone, password, paid: 0, history: [] });
+    logActivity(`Arday cusub: ${name}`, 'fa-user-plus');
+
+    ["sName", "sID", "sRoom", "sPhone"].forEach(el => document.getElementById(el).value = "");
+    save();
+  }
+
+  async function editStudent(i) {
+    if(currentRole !== 'admin') return Swal.fire('Xayiraad', 'Admin-ka oo kaliya ayaa bedeli kara xogta ardayda.', 'warning');
+    
+    const s = students[i];
+    const { value: formValues } = await Swal.fire({
+      title: 'Wax ka bedel Ardayga',
+      html: `
+        <label class="text-left block text-sm text-gray-400 mb-1">Magaca:</label>
+        <input id="editName" class="swal2-input !mt-0 !mb-4" value="${s.name}" placeholder="Name">
+        <label class="text-left block text-sm text-gray-400 mb-1">Qolka:</label>
+        <input id="editRoom" type="number" class="swal2-input !mt-0 !mb-4" value="${s.room}" placeholder="Room">
+        <label class="text-left block text-sm text-gray-400 mb-1">Talefonka:</label>
+        <input id="editPhone" class="swal2-input !mt-0" value="${s.phone}" placeholder="Phone">
+      `,
+      focusConfirm: false,
+      preConfirm: () => {
+        return {
+          name: document.getElementById('editName').value,
+          room: parseInt(document.getElementById('editRoom').value),
+          phone: document.getElementById('editPhone').value
+        }
+      }
+    });
+
+    if (formValues) {
+      if(!formValues.name || !formValues.room || !formValues.phone) return Swal.fire('Error', 'Meelna banaan ma reebi kartid', 'error');
+      if(students.some((st, idx) => st.room == formValues.room && idx !== i)) {
+          return Swal.fire('Error', 'Qolka cusub waa la degan yahay', 'error');
+      }
+      students[i].name = formValues.name;
+      students[i].room = formValues.room;
+      students[i].phone = formValues.phone;
+      logActivity(`Xogta la bedelay: ${formValues.name}`, 'fa-user-pen');
+      save();
+      Swal.fire('Guul', 'Xogta ardayga waa la cusboonaysiiyay!', 'success');
+    }
+  }
+
+  function deleteStudent(i) {
+    if(currentRole !== 'admin') return Swal.fire('Xayiraad', 'Admin-ka oo kaliya ayaa tirtiri kara ardayda.', 'warning');
+    
+    Swal.fire({
+      title: 'Ma hubtaa?',
+      text: `Ardaygan (${students[i].name}) gabi ahaanba waa laga saari doonaa system-ka!`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#475569',
+      confirmButtonText: 'Haa, tirtir!',
+      cancelButtonText: 'Hana tirtirin'
+    }).then(res => {
+      if (res.isConfirmed) {
+        logActivity(`Student deleted: ${students[i].name}`, 'fa-user-minus');
+        students.splice(i, 1);
+        save();
+        Swal.fire('La tirtiray', 'Ardayga waa laga saaray nidaamka.', 'success');
+      }
+    });
+  }
+
+  async function addCash(i) {
+    if(currentRole === 'wardiye') return Swal.fire('Xayiraad', 'Wardiyuhu lacag ma qaban karo!', 'error');
+    
+    const { value: amount } = await Swal.fire({ title: 'Enter Amount ($)', input: 'number' });
+    if (amount) {
+      students[i].paid += parseFloat(amount);
+      students[i].history.push({ amount: parseFloat(amount), date: new Date().toLocaleDateString() });
+      logActivity(`Payment: $${amount} received by ${currentRole}`, 'fa-money-bill');
+      save();
+    }
+  }
+
+  function searchStudent(term) {
+    const filtered = students.filter(s => s.name.toLowerCase().includes(term.toLowerCase()) || s.id.toLowerCase().includes(term.toLowerCase()));
+    renderTable(filtered);
+  }
+
+  function renderTable(data) {
+    document.getElementById("fullTable").innerHTML = data.map((s) => {
+        const index = students.indexOf(s);
+        const isGuard = currentRole === 'wardiye';
+        return `
+        <tr class="border-b border-white/5">
+            <td class="p-4">${s.name}</td>
+            <td class="p-4 text-cyan-400 font-mono text-xs">${s.id}</td>
+            <td class="p-4">Room ${s.room}</td>
+            <td class="p-4 text-gray-400">${s.phone}</td>
+            <td class="p-4 text-yellow-400 font-bold ${isGuard ? 'hidden' : ''}">${currentRole === 'admin' ? s.password : '******'}</td>
+            <td class="p-4 text-right space-x-3 ${isGuard ? 'hidden' : ''}">
+                <button onclick="editStudent(${index})" class="text-yellow-500 hover:scale-120 transition"><i class="fa-solid fa-user-pen"></i></button>
+                <button onclick="viewReport(${index})" class="text-cyan-400 hover:scale-120 transition"><i class="fa-solid fa-receipt"></i></button>
+                <button onclick="deleteStudent(${index})" class="text-red-500 hover:scale-120 transition"><i class="fa-solid fa-trash"></i></button>
+            </td>
+        </tr>`;
+    }).join('');
+  }
+
+  function viewReport(i) {
+      if(currentRole === 'wardiye') return;
+      const s = students[i];
+      const balance = FEE - s.paid;
+      document.getElementById("r-name").innerText = s.name;
+      document.getElementById("r-room").innerText = "Room " + s.room;
+      document.getElementById("r-paid").innerText = "$" + s.paid;
+      document.getElementById("r-bal").innerText = balance > 0 ? "Debt $" + balance : "Paid";
+      document.getElementById("reportModal").classList.remove("hidden");
+  }
+
+  function closeReport() { document.getElementById("reportModal").classList.add("hidden"); }
+
+  function saveAnnouncement() {
+      if(currentRole === 'wardiye') return;
+      const txt = document.getElementById("annInput").value;
+      announcement = txt;
+      localStorage.setItem("hms_v8_ann", txt);
+      Swal.fire('Guul', 'Fariinta waa la soo dhigay!', 'success');
+  }
+
+  function renderAdminMaint() {
+      document.getElementById("adminMaintTable").innerHTML = maintenance.map((m, i) => `
+          <tr class="border-b border-white/5">
+              <td class="p-4">Room ${m.room}</td>
+              <td class="p-4">${m.issue}</td>
+              <td class="p-4"><span class="px-2 py-1 text-xs rounded ${m.status === 'Solved' ? 'bg-green-500/20 text-green-400' : 'bg-yellow-500/20 text-yellow-400'}">${m.status}</span></td>
+              <td class="p-4 text-right">
+                  ${m.status === 'Pending' && currentRole !== 'wardiye' ? `<button onclick="solveMaint(${i})" class="bg-green-500 text-black px-3 py-1 rounded text-xs font-bold">Mark Solved</button>` : `<span class="text-gray-500 text-xs">No Action</span>`}
+              </td>
+          </tr>
+      `).join('');
+  }
+
+  function solveMaint(i) {
+      maintenance[i].status = 'Solved';
+      localStorage.setItem("hms_v8_maint", JSON.stringify(maintenance));
+      renderAdminMaint();
+  }
+
+  // ==========================================
+  // SYNC ALL RENDERS
+  // ==========================================
+  function renderAll() {
+    document.getElementById("stat-total").innerText = students.length;
+    document.getElementById("stat-occ").innerText = students.length;
+    document.getElementById("stat-av").innerText = ROOMS - students.length;
+
+    let totalMoney = students.reduce((sum, s) => sum + s.paid, 0);
+    document.getElementById("stat-rev").innerText = "$" + totalMoney;
+
+    let roomsHTML = "";
+    for (let i = 1; i <= ROOMS; i++) {
+      const occupied = students.some(s => s.room == i);
+      roomsHTML += `<div class="p-3 rounded-xl text-center font-bold ${occupied ? 'occupied' : 'available'}">${i}</div>`;
+    }
+    document.getElementById("roomGrid").innerHTML = roomsHTML;
+
+    renderTable(students);
+    renderAdminMaint();
+    renderStaffTable();
+
+    let totalDebt = students.reduce((sum, s) => sum + (FEE - s.paid > 0 ? FEE - s.paid : 0), 0);
+    let unpaidCount = students.filter(s => FEE - s.paid > 0).length;
+
+    document.getElementById("rep-col").innerText = "$" + totalMoney;
+    document.getElementById("rep-out").innerText = "$" + totalDebt;
+    document.getElementById("rep-unpaid").innerText = unpaidCount + " Arday";
+
+    let expectedTotal = students.length * FEE;
+    let efficiency = expectedTotal > 0 ? Math.round((totalMoney / expectedTotal) * 100) : 0;
+    
+    document.getElementById("percentText").innerText = efficiency + "%";
+    document.getElementById("progressCircle").setAttribute("stroke-dasharray", `${efficiency}, 100`);
+
+    document.getElementById("payTable").innerHTML = students.map((s, i) => {
+        let balance = FEE - s.paid;
+        return `
+          <tr class="border-b border-white/5">
+            <td class="p-4">${s.name}</td>
+            <td class="p-4 text-center">${s.room}</td>
+            <td class="p-4 text-center">${s.history.length ? s.history[s.history.length - 1].date : 'No Payment'}</td>
+            <td class="p-4 text-center text-green-400">$${s.paid}</td>
+            <td class="p-4 text-center">${balance > 0 ? `<span class="text-red-400">Debt $${balance}</span>` : `<span class="text-green-400">Paid</span>`}</td>
+            <td class="p-4 text-right"><button onclick="addCash(${i})" class="bg-cyan-500 px-3 py-1 rounded text-black font-bold text-xs">Add Cash</button></td>
+          </tr>`;
+    }).join('');
+
+    document.getElementById("activityLog").innerHTML = activities.map(a => `
+        <div class="activity-item">
+          <p class="text-xs text-gray-400">${a.time}</p>
+          <p><i class="fa-solid ${a.icon} text-cyan-400 mr-2"></i>${a.text}</p>
+        </div>
+      `).join('');
+  }
+
+  function submitMaintenance() {
+      const issue = document.getElementById("mIssue").value;
+      if(!issue) return;
+      maintenance.push({ room: loggedStudent.room, issue: issue, status: 'Pending', id: Date.now() });
+      document.getElementById("mIssue").value = "";
+      localStorage.setItem("hms_v8_maint", JSON.stringify(maintenance));
+      renderStudentMaint();
+  }
+
+  function renderStudentMaint() {
+      const myList = maintenance.filter(m => m.room == loggedStudent.room);
+      document.getElementById("myMaintList").innerHTML = myList.map(m => `
+          <div class="bg-white/5 p-3 rounded-xl flex justify-between items-center">
+              <span class="text-sm">${m.issue}</span>
+              <span class="px-2 py-1 text-xs rounded ${m.status === 'Solved' ? 'bg-green-500/20 text-green-400' : 'bg-yellow-500/20 text-yellow-400'}">${m.status}</span>
+          </div>`).join('');
+  }
+
+  function renderStudent() {
+    if (!loggedStudent) return;
+    const currentStudentState = students.find(s => s.id === loggedStudent.id) || loggedStudent;
+    const balance = FEE - currentStudentState.paid;
+
+    document.getElementById("studentInfoArea").innerHTML = `
+      <div class="glass p-6 rounded-2xl">
+        <p class="text-gray-400">Student Name</p>
+        <h2 class="text-2xl font-bold text-cyan-400">${currentStudentState.name}</h2>
+        <p class="text-xs text-gray-500 mt-1">ID: ${currentStudentState.id} | Room: ${currentStudentState.room}</p>
+      </div>
+      <div class="glass p-6 rounded-2xl flex flex-col justify-center">
+        <p class="text-gray-400">Balance Status</p>
+        <h2 class="text-3xl font-bold ${balance > 0 ? 'text-red-400' : 'text-green-400'}">${balance > 0 ? '$' + balance : 'Fully Paid'}</h2>
+      </div>`;
+
+    document.getElementById("stHistoryList").innerHTML = currentStudentState.history.length ? 
+      currentStudentState.history.map(h => `<div class="bg-white/5 p-3 rounded-xl flex justify-between"><span>${h.date}</span><span class="text-green-400">+$${h.amount}</span></div>`).join('') : `<p class="text-gray-500 text-sm italic">No history.</p>`;
+
+    if (announcement) {
+        document.getElementById("stAnnBox").classList.remove("hidden");
+        document.getElementById("stAnnText").innerText = announcement;
+    }
+    renderStudentMaint();
+  }
+</script>
+</body>
+</html>
